@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-sunken: var(--c-sunken);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-brand: var(--c-brand);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-pv: var(--c-pv);
+  --color-load: var(--c-load);
+  --color-surplus: var(--c-surplus);
+  --color-good: var(--c-good);
+  --color-warn: var(--c-warn);
+  --color-bad: var(--c-bad);
+
+  --radius-card: 18px;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: light;
+  --c-canvas: #eef7f1;
+  --c-surface: #f7fcf9;
+  --c-raised: #ffffff;
+  --c-sunken: #e2f0e8;
+  --c-ink: #0b2a1e;
+  --c-ink-2: #3a5a4a;
+  --c-ink-3: #547463;
+  --c-line: #d3e7db;
+  --c-line-strong: #b4d3c2;
+  --c-brand: #0b6b47;
+  --c-brand-ink: #ffffff;
+  --c-accent: #0a7a50;
+  --c-accent-soft: #d6f1e3;
+  --c-pv: #c47f12;
+  --c-load: #2f63a8;
+  --c-surplus: #1f8a6e;
+  --c-good: #0f7a55;
+  --c-warn: #a8660b;
+  --c-bad: #b2412c;
+  --shell: #06231a;
+  --hero-a: #0a5c3f;
+  --hero-b: #12805a;
+  --hero-c: #2fb37c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --c-canvas: #08140f;
+    --c-surface: #0d1c15;
+    --c-raised: #12251b;
+    --c-sunken: #0a1812;
+    --c-ink: #e9f5ee;
+    --c-ink-2: #b3cdbf;
+    --c-ink-3: #85a595;
+    --c-line: #1f382b;
+    --c-line-strong: #2d5040;
+    --c-brand: #34c98a;
+    --c-brand-ink: #04170f;
+    --c-accent: #4fd9a0;
+    --c-accent-soft: #123826;
+    --c-pv: #c08425;
+    --c-load: #4f86d0;
+    --c-surplus: #23a07a;
+    --c-good: #3bb08c;
+    --c-warn: #d69a3c;
+    --c-bad: #e0735c;
+    --shell: #04100b;
+    --hero-a: #0a4a35;
+    --hero-b: #0f6b4c;
+    --hero-c: #1f9a6c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-canvas: #08140f;
+  --c-surface: #0d1c15;
+  --c-raised: #12251b;
+  --c-sunken: #0a1812;
+  --c-ink: #e9f5ee;
+  --c-ink-2: #b3cdbf;
+  --c-ink-3: #85a595;
+  --c-line: #1f382b;
+  --c-line-strong: #2d5040;
+  --c-brand: #34c98a;
+  --c-brand-ink: #04170f;
+  --c-accent: #4fd9a0;
+  --c-accent-soft: #123826;
+  --c-pv: #c08425;
+  --c-load: #4f86d0;
+  --c-surplus: #23a07a;
+  --c-good: #3bb08c;
+  --c-warn: #d69a3c;
+  --c-bad: #e0735c;
+  --shell: #04100b;
+  --hero-a: #0a4a35;
+  --hero-b: #0f6b4c;
+  --hero-c: #1f9a6c;
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--shell);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+#root { min-height: 100%; }
+
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; font-weight: 600; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; border-radius: 8px; }
+
+/* gulir halus tanpa scrollbar tebal di dalam bingkai ponsel */
+.scroll-area { scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; }
+.scroll-area::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-area::-webkit-scrollbar-thumb { background: var(--c-line-strong); border-radius: 6px; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* slider */
+input[type="range"].range {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer;
+  --pct: 50%;
+}
+input[type="range"].range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(to right, var(--c-ink) 0 var(--pct), var(--c-line-strong) var(--pct) 100%);
+}
+input[type="range"].range::-moz-range-track { height: 4px; border-radius: 4px; background: var(--c-line-strong); }
+input[type="range"].range::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--c-ink); }
+input[type="range"].range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%;
+  background: var(--c-raised); border: 1.5px solid var(--c-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  transition: transform 160ms var(--ease-out-soft);
+}
+input[type="range"].range::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%; background: var(--c-raised); border: 1.5px solid var(--c-ink);
+}
+input[type="range"].range:active::-webkit-slider-thumb { transform: scale(1.12); }
+input[type="range"].range:focus-visible { outline: none; }
+input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--c-accent-soft), 0 0 0 5.5px var(--c-accent); }
+
+/* Leaflet */
+.leaflet-container { background: var(--c-sunken) !important; font-family: var(--font-sans) !important; }
+.leaflet-control-attribution { font-size: 9px !important; background: color-mix(in srgb, var(--c-surface) 85%, transparent) !important; color: var(--c-ink-3) !important; }
+.leaflet-control-attribution a { color: var(--c-ink-2) !important; }
+.leaflet-control-zoom { border: 1px solid var(--c-line) !important; border-radius: 12px !important; overflow: hidden; box-shadow: none !important; }
+.leaflet-control-zoom a { background: var(--c-raised) !important; color: var(--c-ink) !important; border-color: var(--c-line) !important; }
+.leaflet-tooltip.plafon-tip { background: var(--c-brand); color: var(--c-brand-ink); border: 0; border-radius: 8px; font-size: 11px; padding: 4px 8px; box-shadow: none; }
+.leaflet-tooltip.plafon-tip::before { display: none; }
+
+/* latar shell: kisi teknis tipis, bukan efek cahaya */
+.shell-grid {
+  background-color: var(--shell);
+  background-image:
+    radial-gradient(900px 500px at 15% 10%, rgb(47 179 124 / 0.16), transparent 60%),
+    radial-gradient(800px 500px at 90% 90%, rgb(18 128 90 / 0.20), transparent 60%),
+    linear-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@keyframes plafon-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes plafon-spin { to { transform: rotate(360deg) } }
+@keyframes plafon-shimmer { 0% { transform: translateX(-100%) } 100% { transform: translateX(100%) } }
+.hero-bg { background: linear-gradient(135deg, var(--hero-a), var(--hero-b) 55%, var(--hero-c)); }
+.anim-float { animation: plafon-float 5s ease-in-out infinite; }
+.anim-spin-slow { animation: plafon-spin 40s linear infinite; }
+
+.tile-gelap { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.7); }

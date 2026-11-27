@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
-    "test:sim": "node --experimental-strip-types scripts/cek-simulasi.ts"
+    "test:sim": "node --experimental-strip-types scripts/cek-simulasi.ts",
+    "test:kal": "node --experimental-strip-types scripts/cek-kalibrasi.ts"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

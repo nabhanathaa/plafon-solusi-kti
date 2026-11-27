@@ -19,6 +19,7 @@ import { useRingkasan } from "@/lib/data";
 import { angka } from "@/lib/format";
 import { batasDari, KONSTANTA, kurvaBatas, PARAM_DASAR, simulasi, type ParamBeban } from "@/lib/model";
 import { useSistem } from "@/lib/sistem";
+import { GerbangPanel, type KalibrasiAktif } from "./GerbangPanel";
 
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
@@ -60,6 +61,7 @@ function Hasil({ label, value, unit, decimals = 0, note }: { label: string; valu
 
 export default function SimulatorPage() {
   const [k, setK] = useState<Kendali>(AWAL);
+  const [kal, setKal] = useState<KalibrasiAktif | null>(null);
   const atur = (p: Partial<Kendali>) => setK((x) => ({ ...x, ...p }));
   const kd = useDeferredValue(k);
   const param: ParamBeban = useMemo(() => ({ ...PARAM_DASAR, skala: kd.skala, rhoWe: kd.rhoWe }), [kd.skala, kd.rhoWe]);
@@ -79,6 +81,13 @@ export default function SimulatorPage() {
   const cfAkhir = hasil ? (adaStrategi ? hasil.cf : hasil.cf0) : 0;
   const aman = cfAkhir <= theta;
   const bebanRata = (KONSTANTA.L_akad + KONSTANTA.L_rs) * KONSTANTA.gDasar * k.skala;
+  const terapkanKalibrasi = (x: KalibrasiAktif | null) => {
+    setKal(x);
+    if (x) {
+      const jepit = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+      atur({ skala: Math.round(jepit(x.hasil.skala, 0.3, 1.5) * 100) / 100, rhoWe: jepit(x.hasil.rhoWe, 0.35, 0.75), fleks: true });
+    } else atur({ skala: AWAL.skala, rhoWe: AWAL.rhoWe });
+  };
 
   return (
     <>
@@ -150,7 +159,7 @@ export default function SimulatorPage() {
                   />
                 </div>
               </div>
-              <Button variant="ghost" className="w-full" onClick={() => setK(AWAL)}>
+              <Button variant="ghost" className="w-full" onClick={() => { setK(AWAL); setKal(null); }}>
                 <RotateCcw className="size-3.5" /> Kembalikan skenario dasar
               </Button>
             </Card>
@@ -181,6 +190,20 @@ export default function SimulatorPage() {
                       {adaStrategi ? ` setelah ${namaStrategi}` : ""}.
                     </p>
                   </div>
+                </Reveal>
+
+                <Reveal>
+                  {dasar && (
+                    <GerbangPanel
+                      d={dasar.d}
+                      fleks={st.fleksibel}
+                      theta={theta as 1 | 5 | 10}
+                      terserapMWh={hasil.terserapFleksMWh}
+                      batasTengah={st.fleksibel ? bStrat : bTanpa}
+                      kalibrasi={kal}
+                      onKalibrasi={terapkanKalibrasi}
+                    />
+                  )}
                 </Reveal>
 
                 <Reveal>

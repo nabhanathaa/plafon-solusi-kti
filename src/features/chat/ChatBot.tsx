@@ -12,7 +12,7 @@ interface Pesan {
   tujuan?: { label: string; ke: string };
 }
 
-const SARAN = ["Berapa batas PLTS UNTAN?", "Apa itu surplus?", "Apakah baterai layak?", "Cara baca label angka", "Gedung mana prioritas?", "Apa keterbatasannya?"];
+const SARAN = ["Berapa batas PLTS UNTAN?", "Apa itu surplus?", "Apakah baterai layak?", "Cara baca label angka", "Gedung mana prioritas?", "Apa keterbatasannya?", "Cara unggah data meter"];
 
 const fmt = (n: number | null | undefined, d = 2) => (n == null ? "belum ada" : n.toLocaleString("id-ID", { maximumFractionDigits: d }));
 
@@ -24,6 +24,12 @@ function jawab(q: string, R: Ringkasan | null): Pesan {
   const npv = R?.ekonomi.find((r) => r.E_kWh === 500)?.NPV_juta;
   const lcos = R?.ekonomi.find((r) => r.E_kWh === 500)?.LCOS_Rp_kWh;
 
+  if (has("meter", "csv", "unggah", "kalibrasi", "gerbang", "data beban"))
+    return {
+      dari: "bot",
+      teks: "PLAFON memakai protokol tiga gerbang: kelola beban fleksibel, ukur beban kampus, lalu tambah kapasitas sampai batas aman. Untuk gerbang kedua, unggah CSV meter per jam (kolom waktu dan kW, minimal 14 hari yang memuat hari kuliah dan akhir pekan) di halaman Plafon. Aplikasi mencocokkan skala beban dan rasio beban libur, lalu menghitung ulang batas di perangkat Anda tanpa mengirim data ke server. Sebelum ada data meter, batas yang aman pada semua tingkat beban adalah 1,61 MWp dengan beban fleksibel.",
+      tujuan: { label: "Buka protokol", ke: "/plafon" },
+    };
   if (has("batas", "plafon", "kapasitas", "berapa mwp", "ekspansi", "tambah panel"))
     return {
       dari: "bot",
@@ -33,13 +39,13 @@ function jawab(q: string, R: Ringkasan | null): Pesan {
   if (has("surplus", "terbuang", "ekspor"))
     return {
       dari: "bot",
-      teks: "Surplus adalah daya PLTS yang melebihi beban kampus pada jam yang sama. Di UNTAN hampir semuanya muncul pada akhir pekan dan libur, saat beban turun tetapi matahari tetap bersinar. Ekspor ke PLN tidak diperhitungkan (Permen ESDM 2/2024 Pasal 13), jadi surplus dianggap hilang. Geser tingkat beban atau libur di simulator untuk melihat kapan surplus mulai muncul.",
+      teks: "Surplus adalah daya PLTS yang melebihi beban kampus pada jam yang sama. Di UNTAN hampir semuanya muncul pada akhir pekan dan libur, saat beban turun tetapi matahari tetap bersinar. Ekspor ke PLN tidak diperhitungkan (Permen ESDM 2/2024 Pasal 13), jadi surplus dianggap tidak bernilai bagi kampus, meskipun secara fisik bisa saja mengalir ke jaringan. Geser tingkat beban atau libur di simulator untuk melihat kapan surplus mulai muncul.",
       tujuan: { label: "Coba di simulator", ke: "/plafon" },
     };
   if (has("bess", "baterai", "storage", "layak", "npv", "lcos"))
     return {
       dari: "bot",
-      teks: `Untuk kondisi sekarang, baterai belum layak secara ekonomi. Contoh BESS 500 kWh: NPV sekitar ${fmt(npv, 0)} juta rupiah dan LCOS sekitar Rp ${fmt(lcos, 0)}/kWh, jauh di atas tarif Rp 735/kWh. Optimasi MILP pun memilih ukuran BESS nol. Jadwalkan beban fleksibel dulu; baterai baru masuk akal bila surplus jauh lebih besar. Ini hasil model dengan asumsi harga Rp 200 USD/kWh.`,
+      teks: `Untuk kondisi sekarang, baterai belum layak secara ekonomi. Contoh BESS 500 kWh: NPV sekitar ${fmt(npv, 0)} juta rupiah dan LCOS sekitar Rp ${fmt(lcos, 0)}/kWh, jauh di atas tarif Rp 735/kWh. Optimasi MILP pun memilih ukuran BESS nol. Jadwalkan beban fleksibel dulu; baterai baru masuk akal bila surplus jauh lebih besar. Ini hasil model dengan asumsi harga US$200/kWh.`,
       tujuan: { label: "Lihat ekonomi BESS", ke: "/analitik" },
     };
   if (has("fleksibel", "jadwal", "l2", "l4", "pompa", "ipal", "pre-cooling", "precooling"))

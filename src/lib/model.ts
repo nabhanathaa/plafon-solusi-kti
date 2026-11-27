@@ -389,3 +389,214 @@ export function rencanaFleksibel(pv: number[], beban: number[]): { jam: JamRenca
   const perBeban = BEBAN_FLEKSIBEL.map((b, i) => b.E - sisa[i]);
   return { jam, total: perBeban.reduce((a, b) => a + b, 0), perBeban };
 }
+
+/* ---------- Gerbang 2 (Ukur): kalibrasi skenario beban dengan data meter per jam ---------- */
+
+export interface RekamanMeter {
+  tanggal: string; // YYYY-MM-DD (WIB)
+  jam: number; // 0–23, awal interval
+  kW: number; // daya rata-rata jam tersebut
+}
+
+export interface HasilBacaMeter {
+  rekaman: RekamanMeter[];
+  dilewati: number; // baris yang tidak terbaca
+}
+
+/**
+ * Membaca CSV meter: kolom pertama waktu (YYYY-MM-DD HH:MM atau YYYY-MM-DDTHH:MM, WIB), kolom kedua daya kW.
+ * Pemisah koma, titik koma, atau tab; desimal titik atau koma (bila pemisah kolom bukan koma).
+ * Data 15 menit dirata-ratakan menjadi per jam.
+ */
+export function bacaCSVMeter(teks: string): HasilBacaMeter {
+  const baris = teks.replace(/^﻿/, "").split(/\r?\n/);
+  const kumpul = new Map<string, { s: number; n: number }>();
+  let dilewati = 0;
+  for (const b0 of baris) {
+    const b = b0.trim();
+    if (!b) continue;
+    const pemisah = b.includes(";") ? ";" : b.includes("\t") ? "\t" : ",";
+    const kol = b.split(pemisah).map((x) => x.trim().replace(/^"|"$/g, ""));
+    const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2})(?::(\d{2}))?/.exec(kol[0] ?? "");
+    const v = Number((kol[1] ?? "").replace(pemisah === "," ? /$^/ : /,/, "."));
+    if (!m || !Number.isFinite(v) || v < 0) {
+      dilewati++;
+      continue;
+    }
+    const jam = Number(m[2]);
+    if (jam > 23) {
+      dilewati++;
+      continue;
+    }
+    const kunci = `${m[1]}|${jam}`;
+    const x = kumpul.get(kunci) ?? { s: 0, n: 0 };
+    x.s += v;
+    x.n++;
+    kumpul.set(kunci, x);
+  }
+  const rekaman = [...kumpul.entries()]
+    .map(([k, x]) => {
+      const [tanggal, j] = k.split("|");
+      return { tanggal, jam: Number(j), kW: x.s / x.n };
+    })
+    .sort((a, b) => (a.tanggal + String(a.jam).padStart(2, "0") < b.tanggal + String(b.jam).padStart(2, "0") ? -1 : 1));
+  // baris judul tidak dihitung sebagai galat
+  if (dilewati > 0 && rekaman.length > 0 && !/^\d{4}-/.test(baris[0].trim())) dilewati--;
+  return { rekaman, dilewati };
+}
+
+/** Tipe hari: dari kalender data bila tanggal di dalam 2023–2025, selain itu dari kalender perkiraan. */
+export function tipeHariTanggal(d: DeretJam, iso: string): TipeHari {
+  const i = Math.round((new Date(iso + "T00:00:00Z").getTime() - new Date(d.mulai + "T00:00:00Z").getTime()) / 86400000);
+  if (i >= 0 && i < d.tipeHari.length) return TIPE_KODE[d.tipeHari[i]];
+  return tipeHariPerkiraan(iso);
+}
+
+export interface HasilKalibrasi {
+  jam: number;
+  hari: number;
+  jamKerja: number;
+  jamLibur: number;
+  dari: string;
+  sampai: string;
+  bebanRataKW: number; // rata-rata terukur
+  skala: number;
+  rhoWe: number;
+  rhoWeDiukur: boolean; // false bila tidak ada data hari libur
+  r2: number;
+  mape: number; // %
+  cukup: boolean; // minimal 14 hari dan mencakup hari kerja serta hari libur
+  pesan: string[];
+}
+
+/**
+ * Mencari skala beban dan rasio beban hari libur yang paling cocok dengan data meter (kuadrat terkecil).
+ * Untuk setiap rasio libur, skala optimum dihitung tertutup; rasio libur dicari pada kisi 0,30–0,90.
+ * Bentuk profil harian tetap mengikuti Pers. 3.6.
+ */
+export function kalibrasiMeter(d: DeretJam, rekaman: RekamanMeter[]): HasilKalibrasi | null {
+  if (rekaman.length < 24) return null;
+  const tipe = rekaman.map((r) => tipeHariTanggal(d, r.tanggal));
+  const libur = tipe.map((t) => isLibur(TIPE_KODE.indexOf(t)));
+  const jamLibur = libur.filter(Boolean).length;
+  const jamKerja = rekaman.length - jamLibur;
+  const basis = (rhoWe: number) => {
+    const p: ParamBeban = { ...PARAM_DASAR, rhoWe, skala: 1 };
+    const prof = new Map<TipeHari, number[]>();
+    return rekaman.map((r, i) => {
+      let x = prof.get(tipe[i]);
+      if (!x) {
+        x = profilBebanHari(d, p, tipe[i]);
+        prof.set(tipe[i], x);
+      }
+      return x[r.jam];
+    });
+  };
+  const cocok = (rhoWe: number) => {
+    const b = basis(rhoWe);
+    let mp = 0, pp = 0;
+    b.forEach((p, i) => {
+      mp += rekaman[i].kW * p;
+      pp += p * p;
+    });
+    const s = pp > 0 ? mp / pp : 1;
+    let sse = 0;
+    b.forEach((p, i) => (sse += (rekaman[i].kW - s * p) ** 2));
+    return { s, sse, b };
+  };
+  let rhoWe: number = PARAM_DASAR.rhoWe;
+  let terbaik = cocok(rhoWe);
+  const rhoWeDiukur = jamLibur >= 24 && jamKerja >= 24;
+  if (rhoWeDiukur) {
+    for (let r = 0.3; r <= 0.9001; r += 0.01) {
+      const c = cocok(r);
+      if (c.sse < terbaik.sse) {
+        terbaik = c;
+        rhoWe = Math.round(r * 100) / 100;
+      }
+    }
+  }
+  const m = rekaman.reduce((a, r) => a + r.kW, 0) / rekaman.length;
+  let sst = 0, ape = 0, nApe = 0;
+  rekaman.forEach((r, i) => {
+    sst += (r.kW - m) ** 2;
+    if (r.kW > 1) {
+      ape += Math.abs(r.kW - terbaik.s * terbaik.b[i]) / r.kW;
+      nApe++;
+    }
+  });
+  const hari = new Set(rekaman.map((r) => r.tanggal)).size;
+  const cukup = hari >= 14 && rhoWeDiukur;
+  const pesan: string[] = [];
+  if (hari < 14) pesan.push("Data kurang dari 14 hari. Hasil kalibrasi masih bersifat awal.");
+  if (!rhoWeDiukur) pesan.push("Data belum memuat cukup jam hari kerja dan hari libur, sehingga rasio beban libur memakai nilai dasar 0,515.");
+  return {
+    jam: rekaman.length,
+    hari,
+    jamKerja,
+    jamLibur,
+    dari: rekaman[0].tanggal,
+    sampai: rekaman[rekaman.length - 1].tanggal,
+    bebanRataKW: m,
+    skala: terbaik.s,
+    rhoWe,
+    rhoWeDiukur,
+    r2: sst > 0 ? 1 - terbaik.sse / sst : 0,
+    mape: nApe ? (100 * ape) / nApe : 0,
+    cukup,
+    pesan,
+  };
+}
+
+/** Data meter sintetis untuk uji fungsi (bukan data UNTAN): beban model × skala, rasio libur tertentu, dan derau. */
+export function meterSintetis(d: DeretJam, dari: string, nHari: number, skala: number, rhoWe: number, derau = 0.1, benih = 2026): string {
+  let x = benih;
+  const acak = () => {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    return x / 2147483648;
+  };
+  const gauss = () => Math.sqrt(-2 * Math.log(acak() + 1e-12)) * Math.cos(2 * Math.PI * acak());
+  const p: ParamBeban = { ...PARAM_DASAR, rhoWe, skala };
+  const t0 = new Date(dari + "T00:00:00Z").getTime();
+  const out = ["waktu,kW"];
+  for (let i = 0; i < nHari; i++) {
+    const iso = new Date(t0 + i * 86400000).toISOString().slice(0, 10);
+    const prof = profilBebanHari(d, p, tipeHariTanggal(d, iso));
+    for (let j = 0; j < 24; j++) out.push(`${iso} ${String(j).padStart(2, "0")}:00,${Math.max(0, prof[j] * (1 + derau * gauss())).toFixed(1)}`);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Batas kapasitas P90 (MWp) menurut skala beban, hasil notebook (300 kombinasi parameter, langkah 0,1 MWp; Tabel 4.11 naskah).
+ * null berarti kapasitas sekarang 1,51 MWp sudah melampaui ambang.
+ */
+export const BATAS_P90: { skala: number; tanpa: Record<1 | 5 | 10, number | null>; fleks: Record<1 | 5 | 10, number | null> }[] = [
+  { skala: 0.7, tanpa: { 1: null, 5: null, 10: 1.61 }, fleks: { 1: null, 5: 1.61, 10: 1.91 } },
+  { skala: 0.85, tanpa: { 1: null, 5: 1.51, 10: 1.91 }, fleks: { 1: null, 5: 1.81, 10: 2.21 } },
+  { skala: 1.0, tanpa: { 1: null, 5: 1.81, 10: 2.21 }, fleks: { 1: 1.71, 5: 2.11, 10: 2.61 } },
+  { skala: 1.15, tanpa: { 1: 1.51, 5: 2.11, 10: 2.61 }, fleks: { 1: 1.91, 5: 2.41, 10: 2.91 } },
+  { skala: 1.3, tanpa: { 1: 1.81, 5: 2.41, 10: 2.91 }, fleks: { 1: 2.11, 5: 2.71, 10: 3.31 } },
+];
+
+/** Batas konservatif yang berlaku pada seluruh skala beban 0,70–1,30 dengan beban fleksibel (θ = 5%). */
+export const BATAS_KONSERVATIF_MWP = 1.61;
+
+/** Interpolasi linear batas P90 pada skala beban tertentu. Di luar rentang 0,70–1,30 dipakai baris terdekat. */
+export function batasP90(skala: number, theta: 1 | 5 | 10, fleks: boolean): { nilai: number | null; diLuarRentang: boolean } {
+  const t = BATAS_P90;
+  const kunci = fleks ? "fleks" : "tanpa";
+  const diLuarRentang = skala < t[0].skala - 1e-9 || skala > t[t.length - 1].skala + 1e-9;
+  const s = Math.min(Math.max(skala, t[0].skala), t[t.length - 1].skala);
+  for (let i = 1; i < t.length; i++) {
+    if (s <= t[i].skala + 1e-9) {
+      const a = t[i - 1][kunci][theta];
+      const b = t[i][kunci][theta];
+      const u = (s - t[i - 1].skala) / (t[i].skala - t[i - 1].skala);
+      if (a == null && b == null) return { nilai: null, diLuarRentang };
+      if (a == null) return { nilai: u >= 0.999 ? b : null, diLuarRentang };
+      return { nilai: a + u * ((b as number) - a), diLuarRentang };
+    }
+  }
+  return { nilai: t[t.length - 1][kunci][theta], diLuarRentang };
+}

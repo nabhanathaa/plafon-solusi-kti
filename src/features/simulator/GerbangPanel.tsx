@@ -31,7 +31,7 @@ interface Props {
   onKalibrasi: (k: KalibrasiAktif | null) => void;
 }
 
-const TEMPLAT = "waktu,kW\n2026-03-02 00:00,402.5\n2026-03-02 01:00,398.0\n2026-03-02 02:00,395.1\n";
+const TEMPLATE = "waktu,kW\n2026-03-02 00:00,402.5\n2026-03-02 01:00,398.0\n2026-03-02 02:00,395.1\n";
 
 function unduh(nama: string, isi: string) {
   const url = URL.createObjectURL(new Blob([isi], { type: "text/csv" }));
@@ -73,7 +73,7 @@ export function GerbangPanel({ d, fleks, theta, terserapMWh, batasTengah, kalibr
     const { rekaman, dilewati } = bacaCSVMeter(teks);
     const h = kalibrasiMeter(d, rekaman);
     if (!h) {
-      setGalat("Berkas tidak memuat minimal 24 jam data yang terbaca. Gunakan format templat: waktu (YYYY-MM-DD HH:MM, WIB) dan daya kW.");
+      setGalat("Berkas tidak memuat minimal 24 jam data yang terbaca. Gunakan format template: waktu (YYYY-MM-DD HH:MM, WIB) dan daya kW.");
       return;
     }
     setGalat(dilewati > 0 ? `${dilewati} baris tidak terbaca dan dilewati.` : null);
@@ -154,8 +154,8 @@ export function GerbangPanel({ d, fleks, theta, terserapMWh, batasTengah, kalibr
             <Button variant="primary" onClick={() => input.current?.click()}>
               <Upload className="size-3.5" /> Unggah CSV meter
             </Button>
-            <Button onClick={() => unduh("templat_meter_plafon.csv", TEMPLAT)}>
-              <Download className="size-3.5" /> Templat
+            <Button onClick={() => unduh("template_meter_plafon.csv", TEMPLATE)}>
+              <Download className="size-3.5" /> Template
             </Button>
             <Button variant="ghost" onClick={() => proses(meterSintetis(d, "2026-03-02", 56, 0.85, 0.52, 0.1), "sintetis", "sintetis")}>
               <FlaskConical className="size-3.5" /> Uji dengan data sintetis
